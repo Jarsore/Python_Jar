@@ -23,9 +23,18 @@ dist/
 .coverage
 htmlcov/
 
-# Local environment files
+# Local environment files (keep example template)
 .env
 .env.*
+!.env.example
+
+# Personal health data & credentials (never commit)
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/.mi_token.json
+data/raw/
+data/exports/
 
 # JetBrains project files
 .idea/
