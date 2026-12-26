@@ -139,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
             str(app_file),
             "--server.port",
             str(args.port),
+            "--browser.gatherUsageStats",
+            "false",
         ]
         try:
             return subprocess.call(cmd)

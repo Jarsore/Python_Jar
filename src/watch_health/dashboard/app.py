@@ -43,7 +43,7 @@ def run_dashboard() -> None:
         st.header("控制面板")
         days = st.selectbox("统计时间窗口", options=[7, 14, 30, 90], index=1, format_func=lambda d: f"最近 {d} 天")
 
-        if st.button("生成/刷新 14 天演示数据", use_container_width=True):
+        if st.button("生成/刷新 14 天演示数据", width="stretch"):
             result = sync_service.run_once(
                 DemoDataConnector(days=14, tz=config.local_tz), full_refresh=True
             )
@@ -111,8 +111,8 @@ def run_dashboard() -> None:
                 title="每日睡眠分期结构",
                 barmode="stack",
             )
-            st.plotly_chart(fig, use_container_width=True)
-            st.dataframe(sleep_df, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
+            st.dataframe(sleep_df, width="stretch")
 
     # 3. 心率分析
     with tabs[2]:
@@ -122,7 +122,7 @@ def run_dashboard() -> None:
         else:
             hr_df = pd.DataFrame([{"时间": s.timestamp, "心率(bpm)": s.value} for s in hr])
             fig = px.line(hr_df, x="时间", y="心率(bpm)", title="心率趋势曲线")
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
     # 4. 血氧与压力
     with tabs[3]:
@@ -137,7 +137,7 @@ def run_dashboard() -> None:
                 spo2_df = pd.DataFrame([{"时间": s.timestamp, "血氧(%)": s.value} for s in spo2])
                 fig = px.line(spo2_df, x="时间", y="血氧(%)", title="血氧饱和度趋势")
                 fig.add_hline(y=95, line_dash="dash", line_color="red", annotation_text="95% 预警线")
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
 
         with col_right:
             if not stress:
@@ -146,7 +146,7 @@ def run_dashboard() -> None:
                 stress_df = pd.DataFrame([{"时间": s.timestamp, "压力值": s.value} for s in stress])
                 fig = px.area(stress_df, x="时间", y="压力值", title="压力波动趋势")
                 fig.add_hline(y=70, line_dash="dash", line_color="orange", annotation_text="70 高压力线")
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, width="stretch")
 
     # 5. 运动记录
     with tabs[4]:
@@ -169,8 +169,8 @@ def run_dashboard() -> None:
                 ]
             )
             fig = px.bar(w_df, x="开始时间", y="消耗(kcal)", color="类型", title="运动消耗分布")
-            st.plotly_chart(fig, use_container_width=True)
-            st.dataframe(w_df, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
+            st.dataframe(w_df, width="stretch")
 
     # 6. 同步与导入
     with tabs[5]:
@@ -210,7 +210,7 @@ def run_dashboard() -> None:
                     for r in runs
                 ]
             )
-            st.dataframe(run_df, use_container_width=True)
+            st.dataframe(run_df, width="stretch")
         else:
             st.info("暂无同步记录。")
 
