@@ -27,12 +27,8 @@ htmlcov/
 .env
 .env.*
 
-# JetBrains local files
-.idea/workspace.xml
-.idea/shelf/
-.idea/httpRequests/
-.idea/dataSources/
-.idea/dataSources.local.xml
+# JetBrains project files
+.idea/
 
 # OS
 .DS_Store
