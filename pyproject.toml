@@ -16,6 +16,9 @@ dashboard = [
     "plotly>=5.24",
     "streamlit>=1.40",
 ]
+ble = [
+    "bleak>=0.22",
+]
 dev = [
     "pytest>=8.0",
 ]

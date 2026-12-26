@@ -22,6 +22,7 @@
 │   ├── ingest/
 │   │   ├── base.py                  # 数据采集器抽象接口 BaseConnector
 │   │   ├── demo.py                  # 14 天演示数据生成器
+│   │   ├── ble_hr.py                # 蓝牙 BLE 心率广播（0x180D/0x2A37）扫描与实时接收
 │   │   ├── xiaomi_export.py         # 小米隐私中心导出包（ZIP/CSV）解析器
 │   │   ├── mi_fitness_cloud.py      # 小米运动健康云端定期同步适配器（第二阶段接入）
 │   │   └── sync_service.py          # 增量游标同步与定时调度服务
@@ -46,6 +47,9 @@ python -m venv .venv
 
 # 3. 安装本地网页看板依赖（Streamlit + Plotly + Pandas）
 .\.venv\Scripts\python.exe -m pip install -e ".[dashboard]"
+
+# 4. 安装蓝牙心率广播依赖（可选，用于实时读取手表心率广播）
+.\.venv\Scripts\python.exe -m pip install -e ".[ble]"
 ```
 
 ### 常用命令
@@ -65,6 +69,12 @@ python -m venv .venv
 
 # 启动本地网页看板（默认 http://localhost:8501）
 .\.venv\Scripts\watch-health.exe dashboard
+
+# 扫描附近开启心率广播（0x180D）的蓝牙设备（加 --all 查看全部 BLE 设备）
+.\.venv\Scripts\watch-health.exe ble-scan
+
+# 实时订阅手表心率广播并写入本地数据库（支持 --address / --name / --duration / --no-save）
+.\.venv\Scripts\watch-health.exe ble-hr
 ```
 
 ### 定期同步（第二阶段）
