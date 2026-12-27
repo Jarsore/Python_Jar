@@ -91,7 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--all", action="store_true", dest="show_all", help="显示附近所有 BLE 设备")
 
     ble_p = sub.add_parser("ble-hr", help="实时订阅手表心率广播 (0x2A37) 并写入本地数据库")
-    ble_p.add_argument("--address", type=str, default=None, help="指定蓝牙设备 MAC 地址")
+    ble_p.add_argument("--address", type=str, default=None, help="指定蓝牙设备地址（Windows 为 MAC 地址，macOS 为 CoreBluetooth UUID）")
     ble_p.add_argument("--name", type=str, default=None, help="按设备名称关键词匹配（如 Watch）")
     ble_p.add_argument("--timeout", type=float, default=8.0, help="自动发现超时秒数，默认 8.0 秒")
     ble_p.add_argument("--duration", type=float, default=None, help="采集时长（秒），不设则持续运行直到 Ctrl+C")

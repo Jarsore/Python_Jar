@@ -91,7 +91,7 @@ def _import_bleak():
     except ImportError as exc:
         raise RuntimeError(
             "使用蓝牙心率广播功能需要安装 bleak 依赖：\n"
-            '  .\\.venv\\Scripts\\python.exe -m pip install -e ".[ble]"'
+            '  uv sync --extra ble  或  pip install -e ".[ble]"'
         ) from exc
     return BleakClient, BleakScanner
 

@@ -36,48 +36,65 @@
 └── tests/                           # 单元测试
 ```
 
-## 快速开始
+## 快速开始（支持 Windows 与 macOS）
 
-需要 **Python 3.12+**。在项目根目录执行：
+需要 **Python 3.12+**。推荐使用 [`uv`](https://docs.astral.sh/uv/) 管理环境（Windows 与 macOS 命令完全一致，自动匹配 Python 3.12 并通过 `uv.lock` 保持双端依赖版本一致）：
 
-```powershell
-# 1. 创建虚拟环境（如已有 .venv 可跳过）
-python -m venv .venv
+```bash
+# 安装全部依赖（核心 + 网页看板 + 蓝牙 + 测试）
+uv sync --all-extras
 
-# 2. 安装核心包（零第三方依赖，可跑通入库、导入、分析、测试）
-.\.venv\Scripts\python.exe -m pip install -e .
-
-# 3. 安装本地网页看板依赖（Streamlit + Plotly + Pandas）
-.\.venv\Scripts\python.exe -m pip install -e ".[dashboard]"
-
-# 4. 安装蓝牙心率广播依赖（可选，用于实时读取手表心率广播）
-.\.venv\Scripts\python.exe -m pip install -e ".[ble]"
+# 如仅需部分功能，可按需安装：
+# uv sync                    # 仅核心包（零第三方依赖）
+# uv sync --extra dashboard  # + 本地网页看板（Streamlit + Plotly + Pandas）
+# uv sync --extra ble        # + 蓝牙心率广播（bleak）
 ```
+
+<details>
+<summary>也可使用标准 <code>venv + pip</code> 安装（不依赖 uv）</summary>
+
+**macOS / Linux：**
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e ".[dashboard,ble,dev]"
+```
+
+**Windows (PowerShell)：**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dashboard,ble,dev]"
+```
+
+</details>
 
 ### 常用命令
 
-```powershell
+以下使用 `uv run`（Windows 和 macOS 通用；如使用传统 `venv`，分别替换为 `.venv/bin/watch-health` 或 `.\.venv\Scripts\watch-health.exe`）：
+
+```bash
 # 初始化本地 SQLite 数据库（默认 data/health.db）
-.\.venv\Scripts\watch-health.exe init-db
+uv run watch-health init-db
 
 # 写入 14 天演示数据，快速体验分析与看板
-.\.venv\Scripts\watch-health.exe seed-demo --days 14
+uv run watch-health seed-demo --days 14
 
 # 查看最近 7 天终端健康摘要
-.\.venv\Scripts\watch-health.exe summary --days 7
+uv run watch-health summary --days 7
 
 # 导入小米账号隐私中心导出的 ZIP/CSV 或目录
-.\.venv\Scripts\watch-health.exe import-export .\data\raw\xiaomi_export.zip
+uv run watch-health import-export data/raw/xiaomi_export.zip
 
 # 启动本地网页看板（默认 http://localhost:8501）
-.\.venv\Scripts\watch-health.exe dashboard
+uv run watch-health dashboard
 
 # 扫描附近开启心率广播（0x180D）的蓝牙设备（加 --all 查看全部 BLE 设备）
-.\.venv\Scripts\watch-health.exe ble-scan
+uv run watch-health ble-scan
 
 # 实时订阅手表心率广播并写入本地数据库（支持 --address / --name / --duration / --no-save）
-.\.venv\Scripts\watch-health.exe ble-hr
+uv run watch-health ble-hr
 ```
+
+> **macOS 蓝牙提示**：首次运行 `ble-scan` / `ble-hr` 需在「系统设置 → 隐私与安全性 → 蓝牙」中授权所用终端；macOS 下设备地址显示为 CoreBluetooth UUID（而非 MAC 地址），可直接传入 `--address`。
 
 ### 定期自动同步（路线 B：纯 Python 自研小米云端拉取）
 
@@ -86,28 +103,30 @@ python -m venv .venv
 1. 在电脑浏览器登录 https://account.xiaomi.com/ → 按 `F12` → **Application → Cookies → `https://account.xiaomi.com`**，复制 `userId` 和 `passToken`（**切勿提交到 Git**）。
 2. 在本机终端交互式登录（输入 `passToken` 时自动隐藏，仅缓存到已忽略的 `data/.mi_token.json`）：
 
-```powershell
-.\.venv\Scripts\watch-health.exe mi-login
+```bash
+uv run watch-health mi-login
 ```
 
 3. 诊断连通性、清理演示数据并执行同步：
 
-```powershell
+```bash
 # 检查小米云端鉴权与 RC4 接口是否连通
-.\.venv\Scripts\watch-health.exe mi-doctor
+uv run watch-health mi-doctor
 
 # 清理演示数据（保留真实数据）
-.\.venv\Scripts\watch-health.exe clear-demo
+uv run watch-health clear-demo
 
 # 单次增量同步（首次默认回溯 14 天，可用 --days 30 指定回溯天数）
-.\.venv\Scripts\watch-health.exe sync --source mi_fitness_cloud --days 14
+uv run watch-health sync --source mi_fitness_cloud --days 14
 
-# 按固定周期持续同步（也可交给 Windows 任务计划程序每 2 小时调用一次 sync）
-.\.venv\Scripts\watch-health.exe schedule --source mi_fitness_cloud --interval-minutes 120
+# 按固定周期持续同步（也可交给 Windows 任务计划程序或 macOS launchd / cron 定时调用 sync）
+uv run watch-health schedule --source mi_fitness_cloud --interval-minutes 120
 ```
 
 ## 运行测试
 
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```bash
+uv run pytest -v
+# 或使用标准库 unittest：
+uv run python -m unittest discover -s tests -v
 ```

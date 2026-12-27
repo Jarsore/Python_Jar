@@ -27,7 +27,7 @@ def run_dashboard() -> None:
     except ImportError as exc:
         raise RuntimeError(
             "运行本地网页看板需要安装 dashboard 可选依赖：\n"
-            '  .\\.venv\\Scripts\\python.exe -m pip install -e ".[dashboard]"'
+            '  uv sync --extra dashboard  或  pip install -e ".[dashboard]"'
         ) from exc
 
     st.set_page_config(
