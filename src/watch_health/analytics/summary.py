@@ -94,12 +94,18 @@ class HealthAnalyzer:
         end_time: datetime | None = None,
         source: str | None = None,
         device_id: str | None = None,
+        person_id: int | None = None,
     ) -> HealthReport:
         end_dt = (end_time or datetime.now(tz=self.tz)).astimezone(self.tz)
         start_dt = end_dt - timedelta(days=days)
 
         sleep_sessions = self.repository.query_sleep_sessions(
-            start=start_dt, end=end_dt, tz=self.tz, source=source, device_id=device_id
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
+            person_id=person_id,
         )
         hr_samples = self.repository.query_metrics(
             MetricType.HEART_RATE,
@@ -108,6 +114,7 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         rhr_samples = self.repository.query_metrics(
             MetricType.RESTING_HEART_RATE,
@@ -116,6 +123,7 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         spo2_samples = self.repository.query_metrics(
             MetricType.SPO2,
@@ -124,6 +132,7 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         stress_samples = self.repository.query_metrics(
             MetricType.STRESS,
@@ -132,9 +141,15 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         workouts = self.repository.query_workouts(
-            start=start_dt, end=end_dt, tz=self.tz, source=source, device_id=device_id
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
+            person_id=person_id,
         )
         steps_samples = self.repository.query_metrics(
             MetricType.STEPS,
@@ -143,6 +158,7 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         stand_samples = self.repository.query_metrics(
             MetricType.VALID_STAND,
@@ -151,6 +167,7 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         vitality_samples = self.repository.query_metrics(
             MetricType.VITALITY,
@@ -159,9 +176,15 @@ class HealthAnalyzer:
             tz=self.tz,
             source=source,
             device_id=device_id,
+            person_id=person_id,
         )
         weight_samples = self.repository.query_metrics(
-            MetricType.WEIGHT, end=end_dt, tz=self.tz, source=source, device_id=device_id
+            MetricType.WEIGHT,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
+            person_id=person_id,
         )
 
         sleep_summary = self._summarize_sleep(sleep_sessions)
@@ -318,10 +341,13 @@ def _fmt_opt(value: float | int | None) -> str:
     return "-" if value is None else str(value)
 
 
-def format_report_text(report: HealthReport) -> str:
+def format_report_text(report: HealthReport, person_name: str | None = None) -> str:
     """将 HealthReport 格式化为便于终端查看的文本摘要。"""
+    title = f"最近 {report.days} 天：{report.start_time:%Y-%m-%d} ~ {report.end_time:%Y-%m-%d}"
+    if person_name:
+        title = f"{person_name} | {title}"
     lines = [
-        f"=== 健康分析摘要（最近 {report.days} 天：{report.start_time:%Y-%m-%d} ~ {report.end_time:%Y-%m-%d}）===",
+        f"=== 健康分析摘要（{title}）===",
         (
             f"[睡眠] 记录 {report.sleep.nights} 晚 | 日均 {_fmt_opt(report.sleep.avg_total_hours)} 小时 | "
             f"深睡占比 {_fmt_opt(report.sleep.avg_deep_ratio)}% | 平均评分 {_fmt_opt(report.sleep.avg_score)}"

@@ -141,6 +141,56 @@ def format_source_label_zh(source: str) -> str:
     return SOURCE_LABELS_ZH.get(source, source)
 
 
+RELATION_LABELS_ZH: dict[str, str] = {
+    "self": "本人",
+    "spouse": "配偶",
+    "child": "子女",
+    "parent": "父母",
+    "sibling": "兄弟姐妹",
+    "other": "其他家人",
+}
+
+SEX_LABELS_ZH: dict[str, str] = {
+    "": "未填写",
+    "male": "男",
+    "female": "女",
+    "other": "其他",
+}
+
+MEDICAL_TYPE_LABELS_ZH: dict[str, str] = {
+    "visit": "门诊 / 就诊",
+    "illness": "疾病 / 病程",
+    "checkup": "体检",
+    "medication": "用药",
+    "other": "其他",
+}
+
+MEDICAL_STATUS_LABELS_ZH: dict[str, str] = {
+    "ongoing": "进行中",
+    "follow_up": "随访观察",
+    "recovered": "已康复",
+}
+
+DEFAULT_PERSON_NAME = "本人"
+DEFAULT_PERSON_RELATION = "self"
+
+
+def format_relation_zh(relation: str) -> str:
+    return RELATION_LABELS_ZH.get(relation, relation or "其他家人")
+
+
+def format_sex_zh(sex: str) -> str:
+    return SEX_LABELS_ZH.get(sex, sex or "未填写")
+
+
+def format_medical_type_zh(record_type: str) -> str:
+    return MEDICAL_TYPE_LABELS_ZH.get(record_type, record_type or "其他")
+
+
+def format_medical_status_zh(status: str) -> str:
+    return MEDICAL_STATUS_LABELS_ZH.get(status, status or "进行中")
+
+
 @dataclass(frozen=True, slots=True)
 class MetricSample:
     """单点时序健康采样（心率、血氧、压力、步数等）。"""
@@ -152,6 +202,7 @@ class MetricSample:
     source: str = "xiaomi_watch_6"
     device_id: str = "xiaomi_watch_6"
     raw_json: str | None = None
+    person_id: int = 0
 
     def __post_init__(self) -> None:
         if not self.unit:
@@ -182,6 +233,7 @@ class SleepSession:
     source: str = "xiaomi_watch_6"
     device_id: str = "xiaomi_watch_6"
     stages: tuple[SleepStage, ...] = ()
+    person_id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +252,7 @@ class WorkoutRecord:
     source: str = "xiaomi_watch_6"
     device_id: str = "xiaomi_watch_6"
     notes: str = ""
+    person_id: int = 0
 
 
 @dataclass(slots=True)
@@ -209,6 +262,7 @@ class HealthBatch:
     metrics: list[MetricSample] = field(default_factory=list)
     sleep_sessions: list[SleepSession] = field(default_factory=list)
     workouts: list[WorkoutRecord] = field(default_factory=list)
+    person_id: int | None = None
 
     @property
     def total_records(self) -> int:
@@ -237,3 +291,47 @@ class SyncRun:
     records_ingested: int
     cursor_at: datetime | None
     message: str = ""
+    person_id: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Person:
+    """家庭成员档案，用于区分健康数据与病例归属。"""
+
+    id: int
+    name: str
+    relation: str = DEFAULT_PERSON_RELATION
+    sex: str = ""
+    birth_year: int | None = None
+    notes: str = ""
+    is_default: bool = False
+    created_at: datetime | None = None
+
+    @property
+    def display_name(self) -> str:
+        relation = format_relation_zh(self.relation)
+        if self.relation == "self" or self.name == relation:
+            return self.name
+        return f"{self.name}（{relation}）"
+
+
+@dataclass(frozen=True, slots=True)
+class MedicalRecord:
+    """家庭成员的病例 / 就诊 / 用药记录。"""
+
+    id: int
+    person_id: int
+    occurred_at: datetime
+    record_type: str
+    title: str
+    hospital: str = ""
+    department: str = ""
+    doctor: str = ""
+    chief_complaint: str = ""
+    diagnosis: str = ""
+    treatment: str = ""
+    medications: str = ""
+    status: str = "ongoing"
+    notes: str = ""
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

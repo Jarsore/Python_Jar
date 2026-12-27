@@ -1,18 +1,24 @@
 # Watch Health（小米 Watch 6 健康数据记录与分析）
 
-面向 **Xiaomi Watch 6 + Xiaomi / Android Phone（HyperOS / 小米运动健康）** 的个人健康数据本地化记录、分析与可视化看板项目，覆盖：
+面向 **Xiaomi Watch 6 + Xiaomi / Android Phone（HyperOS / 小米运动健康）** 的家庭健康数据本地化记录、分析与可视化看板项目，覆盖：
 - **睡眠**：总时长、深睡/浅睡/REM/清醒分期与睡眠评分
 - **心率**：连续心率与每日静息心率趋势
 - **血氧（SpO₂）**：全天/夜间血氧变化与低血氧（`< 95%`）提醒
 - **压力（Stress）**：压力波动趋势与高压力占比统计
 - **运动记录**：运动类型、时长、距离、热量、平均/最大心率与配速
+- **家庭成员**：按人独立 SQLite 数据库文件保存手表数据、同步记录与病例
+- **环境隔离**：真实数据（`data/real/`）与测试演示数据（`data/demo/`）分目录物理隔离，互不污染
+- **病例记录**：就诊、病程、体检、用药及康复状态
 
 ## 项目结构
 
 ```text
+├── docs/ROADMAP.md                  # 待开发功能与迭代计划（想做还没做的都记这里）
 ├── pyproject.toml                   # 项目依赖、可选 dashboard 依赖与 CLI 入口
 ├── .env.example                     # 本地环境配置模板（复制为 .env 使用）
 ├── data/                            # 本地 SQLite 数据库与原始数据（已忽略不提交 Git）
+│   ├── real/                        # 真实数据环境（family.db + persons/person_<id>.db）
+│   └── demo/                        # 测试演示环境（family.db + persons/person_<id>.db）
 ├── src/watch_health/
 │   ├── config.py                    # 环境变量与 .env 配置加载
 │   ├── models.py                    # 统一健康数据模型（时序采样、睡眠、运动、同步日志）
@@ -31,7 +37,8 @@
 │   ├── analytics/
 │   │   └── summary.py               # 多维健康统计与异常阈值提醒
 │   ├── dashboard/
-│   │   └── app.py                   # Streamlit + Plotly 本地网页看板
+│   │   ├── app.py                   # Streamlit + Plotly 本地网页看板
+│   │   └── family_ui.py             # 家庭成员与病例记录界面
 │   └── cli.py                       # 命令行入口（watch-health）
 └── tests/                           # 单元测试
 ```
@@ -72,14 +79,19 @@ python -m venv .venv
 以下使用 `uv run`（Windows 和 macOS 通用；如使用传统 `venv`，分别替换为 `.venv/bin/watch-health` 或 `.\.venv\Scripts\watch-health.exe`）：
 
 ```bash
-# 初始化本地 SQLite 数据库（默认 data/health.db）
+# 初始化本地 SQLite 数据库（默认 real 环境，存在旧版 data/health.db 时会自动无损拆分迁移）
 uv run watch-health init-db
 
-# 写入 14 天演示数据，快速体验分析与看板
+# 写入 14 天演示数据（默认写入独立测试环境 data/demo/，不污染真实数据）
 uv run watch-health seed-demo --days 14
+uv run watch-health --env demo summary --days 7
 
-# 查看最近 7 天终端健康摘要
+# 查看/管理真实环境的家庭成员与病例（可用 --person 指定成员，--env demo 切到测试环境）
 uv run watch-health summary --days 7
+uv run watch-health person-list
+uv run watch-health person-add --name 妈妈 --relation parent --sex female
+uv run watch-health --person 妈妈 record-add --title 感冒就诊 --date 2026-12-20 --diagnosis 上呼吸道感染
+uv run watch-health --person 妈妈 record-list
 
 # 导入小米账号隐私中心导出的 ZIP/CSV 或目录
 uv run watch-health import-export data/raw/xiaomi_export.zip

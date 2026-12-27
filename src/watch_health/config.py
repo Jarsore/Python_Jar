@@ -27,6 +27,8 @@ class AppConfig:
     """项目运行配置，优先读取系统环境变量，其次读取根目录 .env。"""
 
     db_path: Path = Path("data/health.db")
+    data_dir: Path = Path("data")
+    data_env: str = "real"
     raw_dir: Path = Path("data/raw")
     device_name: str = "Xiaomi Watch 6"
     phone_model: str = "Xiaomi / Android Phone"
@@ -59,8 +61,16 @@ class AppConfig:
             p = Path(raw)
             return p if p.is_absolute() else (root / p)
 
+        db_path = resolve_path(get_str("WATCH_HEALTH_DB_PATH", "data/health.db"))
+        raw_data_dir = get_opt("WATCH_HEALTH_DATA_DIR")
+        data_dir = resolve_path(raw_data_dir) if raw_data_dir else db_path.parent
+        raw_env = get_str("WATCH_HEALTH_ENV", "real").strip().lower()
+        data_env = raw_env if raw_env in {"real", "demo"} else "real"
+
         return cls(
-            db_path=resolve_path(get_str("WATCH_HEALTH_DB_PATH", "data/health.db")),
+            db_path=db_path,
+            data_dir=data_dir,
+            data_env=data_env,
             raw_dir=resolve_path(get_str("WATCH_HEALTH_RAW_DIR", "data/raw")),
             device_name=get_str("WATCH_HEALTH_DEVICE_NAME", "Xiaomi Watch 6"),
             phone_model=get_str("WATCH_HEALTH_PHONE_MODEL", "Xiaomi / Android Phone"),

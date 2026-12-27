@@ -141,6 +141,7 @@ async def stream_heart_rate(
     duration_seconds: float | None = None,
     tz: timezone = timezone.utc,
     on_reading: Callable[[datetime, HeartRateReading], None] | None = None,
+    person_id: int | None = None,
 ) -> int:
     """连接支持 0x180D/0x2A37 的蓝牙设备，实时接收心率并可选写入本地 SQLite。"""
     BleakClient, _ = _import_bleak()
@@ -198,7 +199,7 @@ async def stream_heart_rate(
                     device_id=target_address,
                     raw_json=json.dumps(raw_meta, ensure_ascii=False),
                 )
-                repository.upsert_batch(HealthBatch(metrics=[sample]))
+                repository.upsert_batch(HealthBatch(metrics=[sample], person_id=person_id))
 
             if on_reading is not None:
                 on_reading(now_utc.astimezone(tz), reading)
@@ -223,5 +224,6 @@ async def stream_heart_rate(
             records_ingested=count,
             cursor_at=last_ts,
             message=f"蓝牙心率广播接收完成（{target_name}），共记录 {count} 条心率采样",
+            person_id=person_id,
         )
     return count

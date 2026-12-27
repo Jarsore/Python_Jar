@@ -29,12 +29,8 @@ htmlcov/
 !.env.example
 
 # Personal health data & credentials (never commit)
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/.mi_token.json
-data/raw/
-data/exports/
+data/*
+!data/.gitkeep
 
 # JetBrains project files
 .idea/
