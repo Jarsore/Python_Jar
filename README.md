@@ -26,6 +26,7 @@
 │   │   ├── xiaomi_export.py         # 小米隐私中心导出包（ZIP/CSV）解析器
 │   │   ├── mi_crypto.py             # 纯 Python 小米通行证鉴权与 RC4-Drop1024 加密客户端
 │   │   ├── mi_fitness_cloud.py      # 小米运动健康云端分页同步适配器（路线 B 自研）
+│   │   ├── apple_health.py          # Apple Watch / Apple Health 扩展采集器预留占位
 │   │   └── sync_service.py          # 增量游标同步与定时调度服务
 │   ├── analytics/
 │   │   └── summary.py               # 多维健康统计与异常阈值提醒

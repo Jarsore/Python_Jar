@@ -92,35 +92,76 @@ class HealthAnalyzer:
         self,
         days: int = 7,
         end_time: datetime | None = None,
+        source: str | None = None,
+        device_id: str | None = None,
     ) -> HealthReport:
         end_dt = (end_time or datetime.now(tz=self.tz)).astimezone(self.tz)
         start_dt = end_dt - timedelta(days=days)
 
-        sleep_sessions = self.repository.query_sleep_sessions(start=start_dt, end=end_dt, tz=self.tz)
+        sleep_sessions = self.repository.query_sleep_sessions(
+            start=start_dt, end=end_dt, tz=self.tz, source=source, device_id=device_id
+        )
         hr_samples = self.repository.query_metrics(
-            MetricType.HEART_RATE, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.HEART_RATE,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
         rhr_samples = self.repository.query_metrics(
-            MetricType.RESTING_HEART_RATE, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.RESTING_HEART_RATE,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
         spo2_samples = self.repository.query_metrics(
-            MetricType.SPO2, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.SPO2,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
         stress_samples = self.repository.query_metrics(
-            MetricType.STRESS, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.STRESS,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
-        workouts = self.repository.query_workouts(start=start_dt, end=end_dt, tz=self.tz)
+        workouts = self.repository.query_workouts(
+            start=start_dt, end=end_dt, tz=self.tz, source=source, device_id=device_id
+        )
         steps_samples = self.repository.query_metrics(
-            MetricType.STEPS, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.STEPS,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
         stand_samples = self.repository.query_metrics(
-            MetricType.VALID_STAND, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.VALID_STAND,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
         vitality_samples = self.repository.query_metrics(
-            MetricType.VITALITY, start=start_dt, end=end_dt, tz=self.tz
+            MetricType.VITALITY,
+            start=start_dt,
+            end=end_dt,
+            tz=self.tz,
+            source=source,
+            device_id=device_id,
         )
         weight_samples = self.repository.query_metrics(
-            MetricType.WEIGHT, end=end_dt, tz=self.tz
+            MetricType.WEIGHT, end=end_dt, tz=self.tz, source=source, device_id=device_id
         )
 
         sleep_summary = self._summarize_sleep(sleep_sessions)

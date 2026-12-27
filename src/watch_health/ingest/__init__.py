@@ -1,3 +1,4 @@
+from watch_health.ingest.apple_health import AppleHealthConnector
 from watch_health.ingest.base import BaseConnector
 from watch_health.ingest.ble_hr import (
     BleDeviceInfo,
@@ -18,6 +19,7 @@ from watch_health.ingest.sync_service import SyncResult, SyncService
 from watch_health.ingest.xiaomi_export import XiaomiExportConnector
 
 __all__ = [
+    "AppleHealthConnector",
     "BaseConnector",
     "BleDeviceInfo",
     "CloudDoctorResult",

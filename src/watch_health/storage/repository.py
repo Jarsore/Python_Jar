@@ -192,6 +192,8 @@ class HealthRepository:
         start: datetime | None = None,
         end: datetime | None = None,
         tz: timezone = timezone.utc,
+        source: str | None = None,
+        device_id: str | None = None,
     ) -> list[MetricSample]:
         clauses: list[str] = []
         params: list[object] = []
@@ -204,6 +206,12 @@ class HealthRepository:
         if end is not None:
             clauses.append("ts <= ?")
             params.append(to_utc_ts(end))
+        if source is not None:
+            clauses.append("source = ?")
+            params.append(source)
+        if device_id is not None:
+            clauses.append("device_id = ?")
+            params.append(device_id)
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"""
@@ -233,6 +241,8 @@ class HealthRepository:
         end: datetime | None = None,
         tz: timezone = timezone.utc,
         include_stages: bool = False,
+        source: str | None = None,
+        device_id: str | None = None,
     ) -> list[SleepSession]:
         clauses: list[str] = []
         params: list[object] = []
@@ -242,6 +252,12 @@ class HealthRepository:
         if end is not None:
             clauses.append("end_ts <= ?")
             params.append(to_utc_ts(end))
+        if source is not None:
+            clauses.append("source = ?")
+            params.append(source)
+        if device_id is not None:
+            clauses.append("device_id = ?")
+            params.append(device_id)
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"""
@@ -297,6 +313,8 @@ class HealthRepository:
         start: datetime | None = None,
         end: datetime | None = None,
         tz: timezone = timezone.utc,
+        source: str | None = None,
+        device_id: str | None = None,
     ) -> list[WorkoutRecord]:
         clauses: list[str] = []
         params: list[object] = []
@@ -306,6 +324,12 @@ class HealthRepository:
         if end is not None:
             clauses.append("start_ts <= ?")
             params.append(to_utc_ts(end))
+        if source is not None:
+            clauses.append("source = ?")
+            params.append(source)
+        if device_id is not None:
+            clauses.append("device_id = ?")
+            params.append(device_id)
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = f"""
@@ -424,6 +448,15 @@ class HealthRepository:
                 row = conn.execute(f"SELECT COUNT(*) AS cnt FROM {table}").fetchone()
                 counts[table] = int(row["cnt"]) if row else 0
         return counts
+
+    def list_sources(self) -> list[str]:
+        """返回本地库中已存在的所有数据来源标识（如 mi_fitness_cloud、ble_hr_broadcast、apple_health_export）。"""
+        sources: set[str] = set()
+        with self.connect() as conn:
+            for table in ("metric_samples", "sleep_sessions", "workouts"):
+                rows = conn.execute(f"SELECT DISTINCT source FROM {table}").fetchall()
+                sources.update(str(row["source"]) for row in rows if row["source"])
+        return sorted(sources)
 
     def delete_by_source(self, source: str) -> int:
         """按数据来源清理记录（例如清除 demo_watch6 演示数据）。"""

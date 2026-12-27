@@ -11,7 +11,11 @@ from watch_health.ingest.demo import DemoDataConnector
 from watch_health.ingest.mi_fitness_cloud import MiFitnessCloudConnector
 from watch_health.ingest.sync_service import SyncService
 from watch_health.ingest.xiaomi_export import XiaomiExportConnector
-from watch_health.models import MetricType
+from watch_health.models import (
+    MetricType,
+    format_source_label_zh,
+    format_workout_type_zh,
+)
 from watch_health.storage.repository import HealthRepository
 
 
@@ -27,7 +31,7 @@ def run_dashboard() -> None:
         ) from exc
 
     st.set_page_config(
-        page_title="小米 Watch 6 健康数据看板",
+        page_title="Watch Health 健康数据分析看板",
         page_icon="⌚",
         layout="wide",
     )
@@ -38,12 +42,20 @@ def run_dashboard() -> None:
     analyzer = HealthAnalyzer(repo, tz=config.local_tz)
     sync_service = SyncService(repo)
 
-    st.title("⌚ 小米 Watch 6 健康数据分析看板")
-    st.caption(f"配对设备：{config.device_name} / {config.phone_model} | 数据库：{config.db_path}")
+    st.title("⌚ Watch Health 健康数据分析看板")
+    st.caption(f"默认设备：{config.device_name} / {config.phone_model} | 数据库：{config.db_path}")
 
     with st.sidebar:
         st.header("控制面板")
         days = st.selectbox("统计时间窗口", options=[7, 14, 30, 90], index=1, format_func=lambda d: f"最近 {d} 天")
+
+        available_sources = repo.list_sources()
+        source_options: list[str | None] = [None, *available_sources]
+        selected_source = st.selectbox(
+            "数据来源筛选",
+            options=source_options,
+            format_func=lambda src: "全部来源" if src is None else format_source_label_zh(src),
+        )
 
         if st.button("生成/刷新 14 天演示数据", width="stretch"):
             result = sync_service.run_once(
@@ -71,7 +83,7 @@ def run_dashboard() -> None:
 
     end_dt = datetime.now(tz=config.local_tz)
     start_dt = end_dt - timedelta(days=days)
-    report = analyzer.build_report(days=days, end_time=end_dt)
+    report = analyzer.build_report(days=days, end_time=end_dt, source=selected_source)
 
     tabs = st.tabs(["总览", "睡眠分析", "心率分析", "血氧与压力", "活力与体征", "运动记录", "同步与导入"])
 
@@ -107,7 +119,9 @@ def run_dashboard() -> None:
 
     # 2. 睡眠分析
     with tabs[1]:
-        sessions = repo.query_sleep_sessions(start=start_dt, end=end_dt, tz=config.local_tz)
+        sessions = repo.query_sleep_sessions(
+            start=start_dt, end=end_dt, tz=config.local_tz, source=selected_source
+        )
         if not sessions:
             st.info("暂无睡眠数据，可在左侧点击“生成演示数据”或在“同步与导入”页导入小米数据。")
         else:
@@ -137,7 +151,13 @@ def run_dashboard() -> None:
 
     # 3. 心率分析
     with tabs[2]:
-        hr = repo.query_metrics(MetricType.HEART_RATE, start=start_dt, end=end_dt, tz=config.local_tz)
+        hr = repo.query_metrics(
+            MetricType.HEART_RATE,
+            start=start_dt,
+            end=end_dt,
+            tz=config.local_tz,
+            source=selected_source,
+        )
         if not hr:
             st.info("暂无心率数据。")
         else:
@@ -148,8 +168,20 @@ def run_dashboard() -> None:
     # 4. 血氧与压力
     with tabs[3]:
         col_left, col_right = st.columns(2)
-        spo2 = repo.query_metrics(MetricType.SPO2, start=start_dt, end=end_dt, tz=config.local_tz)
-        stress = repo.query_metrics(MetricType.STRESS, start=start_dt, end=end_dt, tz=config.local_tz)
+        spo2 = repo.query_metrics(
+            MetricType.SPO2,
+            start=start_dt,
+            end=end_dt,
+            tz=config.local_tz,
+            source=selected_source,
+        )
+        stress = repo.query_metrics(
+            MetricType.STRESS,
+            start=start_dt,
+            end=end_dt,
+            tz=config.local_tz,
+            source=selected_source,
+        )
 
         with col_left:
             if not spo2:
@@ -172,15 +204,29 @@ def run_dashboard() -> None:
     # 5. 活力与体征（活力值、有效站立、步数、体重/BMI）
     with tabs[4]:
         vit_samples = repo.query_metrics(
-            MetricType.VITALITY, start=start_dt, end=end_dt, tz=config.local_tz
+            MetricType.VITALITY,
+            start=start_dt,
+            end=end_dt,
+            tz=config.local_tz,
+            source=selected_source,
         )
         stand_samples = repo.query_metrics(
-            MetricType.VALID_STAND, start=start_dt, end=end_dt, tz=config.local_tz
+            MetricType.VALID_STAND,
+            start=start_dt,
+            end=end_dt,
+            tz=config.local_tz,
+            source=selected_source,
         )
         step_samples = repo.query_metrics(
-            MetricType.STEPS, start=start_dt, end=end_dt, tz=config.local_tz
+            MetricType.STEPS,
+            start=start_dt,
+            end=end_dt,
+            tz=config.local_tz,
+            source=selected_source,
         )
-        weight_samples = repo.query_metrics(MetricType.WEIGHT, end=end_dt, tz=config.local_tz)
+        weight_samples = repo.query_metrics(
+            MetricType.WEIGHT, end=end_dt, tz=config.local_tz, source=selected_source
+        )
 
         col_v1, col_v2 = st.columns(2)
         with col_v1:
@@ -275,7 +321,9 @@ def run_dashboard() -> None:
 
     # 6. 运动记录
     with tabs[5]:
-        workouts = repo.query_workouts(start=start_dt, end=end_dt, tz=config.local_tz)
+        workouts = repo.query_workouts(
+            start=start_dt, end=end_dt, tz=config.local_tz, source=selected_source
+        )
         if not workouts:
             st.info("暂无运动记录。")
         else:
@@ -283,7 +331,7 @@ def run_dashboard() -> None:
                 [
                     {
                         "开始时间": w.start_time.strftime("%Y-%m-%d %H:%M"),
-                        "类型": w.workout_type,
+                        "类型": format_workout_type_zh(w.workout_type),
                         "时长(分)": round(w.duration_seconds / 60, 1),
                         "距离(km)": round(w.distance_meters / 1000, 2) if w.distance_meters else None,
                         "消耗(kcal)": w.calories_kcal,
