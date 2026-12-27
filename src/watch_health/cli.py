@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import getpass
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ from watch_health.ingest.ble_hr import (
     stream_heart_rate,
 )
 from watch_health.ingest.demo import DemoDataConnector
+from watch_health.ingest.mi_crypto import MiCloudError, MiHealthCloudClient, MiSessionToken
 from watch_health.ingest.mi_fitness_cloud import MiFitnessCloudConnector
 from watch_health.ingest.sync_service import SyncService
 from watch_health.ingest.xiaomi_export import XiaomiExportConnector
@@ -38,6 +40,13 @@ def build_parser() -> argparse.ArgumentParser:
     demo_p = sub.add_parser("seed-demo", help="写入演示健康数据（睡眠/心率/血氧/压力/运动）")
     demo_p.add_argument("--days", type=int, default=14, help="生成天数，默认 14 天")
 
+    sub.add_parser("clear-demo", help="清理数据库中的演示数据（demo_watch6），保留真实数据")
+
+    login_p = sub.add_parser("mi-login", help="交互式配置小米账号 userId / passToken 并校验云端登录态")
+    login_p.add_argument("--region", type=str, default=None, help="小米账号地区，国内默认 cn")
+
+    sub.add_parser("mi-doctor", help="诊断小米运动健康云端鉴权与接口连通性")
+
     imp_p = sub.add_parser("import-export", help="导入小米账号隐私中心导出的 CSV/ZIP 或目录")
     imp_p.add_argument("path", type=Path, help="导出包路径（.zip / .csv / 解压目录）")
 
@@ -48,6 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="mi_fitness_cloud",
         help="数据源类型，默认 mi_fitness_cloud",
     )
+    sync_p.add_argument("--days", type=int, default=None, help="首次同步或全量刷新时回溯天数，默认 14 天")
+    sync_p.add_argument("--full", action="store_true", help="忽略上次增量游标，按回溯天数重新拉取")
 
     sched_p = sub.add_parser("schedule", help="按固定周期持续执行定期同步")
     sched_p.add_argument(
@@ -110,6 +121,43 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[{res.status}] {res.message} -> {db_path}")
         return 0 if res.status == "success" else 1
 
+    if args.command == "clear-demo":
+        removed = repo.delete_by_source(DemoDataConnector.source_name)
+        print(f"已清理演示数据，共移除 {removed} 条记录。")
+        return 0
+
+    if args.command == "mi-login":
+        region = (args.region or config.mi_region or "cn").strip().lower()
+        print("请从浏览器登录 https://account.xiaomi.com -> F12 -> Application -> Cookies 获取以下字段：")
+        user_id = input("请输入小米 userId: ").strip()
+        pass_token = getpass.getpass("请输入 passToken（输入时隐藏）: ").strip()
+        if not user_id or not pass_token:
+            print("userId 和 passToken 均不能为空。")
+            return 1
+        session = MiSessionToken(user_id=user_id, pass_token=pass_token, region=region)
+        client = MiHealthCloudClient(session=session, token_path=config.mi_token_path)
+        try:
+            saved = client.authenticate()
+        except MiCloudError as exc:
+            print(f"鉴权失败: {exc}")
+            return 1
+        print(
+            f"登录校验成功！会话已加密缓存至本地 {config.mi_token_path}（地区: {saved.region}）。\n"
+            "接下来可运行 `watch-health mi-doctor` 检查接口，或直接运行 `watch-health sync` 同步数据。"
+        )
+        return 0
+
+    if args.command == "mi-doctor":
+        connector = MiFitnessCloudConnector(config)
+        diag = connector.doctor()
+        status = "OK" if diag.ok else "FAIL"
+        print(
+            f"[{status}] 地区: {diag.region} | 网关: {diag.host or '-'} | "
+            f"账号: {diag.user_id_masked} | 鉴权: {'通过' if diag.auth_ok else '未通过'}"
+        )
+        print(f"详情: {diag.message}")
+        return 0 if diag.ok else 1
+
     if args.command == "import-export":
         connector = XiaomiExportConnector(args.path, device_id=config.device_name)
         res = sync_service.run_once(connector, full_refresh=True)
@@ -117,12 +165,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res.status == "success" else 1
 
     if args.command == "sync":
+        lookback = args.days or config.mi_sync_days
         connector = (
-            DemoDataConnector(days=1, tz=config.local_tz)
+            DemoDataConnector(days=lookback, tz=config.local_tz)
             if args.source == "demo"
-            else MiFitnessCloudConnector(config)
+            else MiFitnessCloudConnector(config, default_lookback_days=lookback)
         )
-        res = sync_service.run_once(connector)
+        res = sync_service.run_once(connector, full_refresh=args.full)
         print(f"[{res.status}] {res.message}")
         return 0 if res.status == "success" else 1
 
@@ -131,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         connector = (
             DemoDataConnector(days=1, tz=config.local_tz)
             if args.source == "demo"
-            else MiFitnessCloudConnector(config)
+            else MiFitnessCloudConnector(config, default_lookback_days=config.mi_sync_days)
         )
         results = sync_service.run_periodic(
             connector, interval_minutes=interval, max_runs=args.max_runs

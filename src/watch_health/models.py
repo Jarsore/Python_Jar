@@ -24,6 +24,17 @@ class MetricType(StrEnum):
     STRESS = "stress"
     STEPS = "steps"
     CALORIES = "calories"
+    VITALITY = "vitality"
+    VALID_STAND = "valid_stand"
+    WEIGHT = "weight"
+    # 以下为预留指标（暂未在当前手表常规云端接口探测到数据，后续确认接口/字段后启用）
+    # BLOOD_PRESSURE = "blood_pressure"        # 血压（需手动录入或米家血压计）
+    # VASCULAR_HEALTH = "vascular_health"      # 血管健康 / 脉搏波传导速度
+    # ECG = "ecg"                              # 心电图
+    # HRV = "hrv"                              # 睡眠 HRV 心率变异性
+    # ABNORMAL_HEART_BEAT = "abnormal_heart_beat"  # 异常心率事件
+    # SLEEP_BREATHING = "sleep_breathing"      # 睡眠呼吸质量
+    # TEMPERATURE = "temperature"              # 体温 / 皮肤温度
 
 
 class SleepStageType(StrEnum):
@@ -40,6 +51,9 @@ METRIC_UNITS: dict[MetricType, str] = {
     MetricType.STRESS: "score",
     MetricType.STEPS: "steps",
     MetricType.CALORIES: "kcal",
+    MetricType.VITALITY: "score",
+    MetricType.VALID_STAND: "hours",
+    MetricType.WEIGHT: "kg",
 }
 
 

@@ -7,16 +7,27 @@ from watch_health.ingest.ble_hr import (
     stream_heart_rate,
 )
 from watch_health.ingest.demo import DemoDataConnector
-from watch_health.ingest.mi_fitness_cloud import MiFitnessCloudConnector
+from watch_health.ingest.mi_crypto import (
+    MiCloudAuthError,
+    MiCloudError,
+    MiHealthCloudClient,
+    MiSessionToken,
+)
+from watch_health.ingest.mi_fitness_cloud import CloudDoctorResult, MiFitnessCloudConnector
 from watch_health.ingest.sync_service import SyncResult, SyncService
 from watch_health.ingest.xiaomi_export import XiaomiExportConnector
 
 __all__ = [
     "BaseConnector",
     "BleDeviceInfo",
+    "CloudDoctorResult",
     "DemoDataConnector",
     "HeartRateReading",
+    "MiCloudAuthError",
+    "MiCloudError",
     "MiFitnessCloudConnector",
+    "MiHealthCloudClient",
+    "MiSessionToken",
     "SyncResult",
     "SyncService",
     "XiaomiExportConnector",

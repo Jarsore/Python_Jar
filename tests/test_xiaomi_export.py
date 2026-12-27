@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from watch_health.config import AppConfig
+from watch_health.ingest.mi_crypto import MiCloudAuthError
 from watch_health.ingest.mi_fitness_cloud import MiFitnessCloudConnector
 from watch_health.ingest.xiaomi_export import XiaomiExportConnector
 from watch_health.models import MetricType
@@ -90,12 +91,14 @@ class TestXiaomiExportConnector(unittest.TestCase):
             cfg = AppConfig(
                 db_path=Path(tmpdir) / "health.db",
                 mi_account=None,
+                mi_user_id=None,
+                mi_pass_token=None,
                 mi_token_path=Path(tmpdir) / "missing_token.json",
             )
             connector = MiFitnessCloudConnector(cfg)
             issues = connector.validate_config()
-            self.assertEqual(len(issues), 2)
-            with self.assertRaises(NotImplementedError):
+            self.assertEqual(len(issues), 1)
+            with self.assertRaises(MiCloudAuthError):
                 connector.fetch()
 
 

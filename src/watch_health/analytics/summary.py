@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -54,6 +55,15 @@ class WorkoutSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class ActivityBodySummary:
+    avg_daily_steps: float | None
+    avg_daily_stand_hours: float | None
+    latest_vitality: float | None
+    latest_weight_kg: float | None
+    latest_bmi: float | None
+
+
+@dataclass(frozen=True, slots=True)
 class HealthReport:
     start_time: datetime
     end_time: datetime
@@ -63,6 +73,7 @@ class HealthReport:
     spo2: Spo2Summary
     stress: StressSummary
     workouts: WorkoutSummary
+    activity_body: ActivityBodySummary
     alerts: tuple[str, ...]
 
 
@@ -99,12 +110,27 @@ class HealthAnalyzer:
             MetricType.STRESS, start=start_dt, end=end_dt, tz=self.tz
         )
         workouts = self.repository.query_workouts(start=start_dt, end=end_dt, tz=self.tz)
+        steps_samples = self.repository.query_metrics(
+            MetricType.STEPS, start=start_dt, end=end_dt, tz=self.tz
+        )
+        stand_samples = self.repository.query_metrics(
+            MetricType.VALID_STAND, start=start_dt, end=end_dt, tz=self.tz
+        )
+        vitality_samples = self.repository.query_metrics(
+            MetricType.VITALITY, start=start_dt, end=end_dt, tz=self.tz
+        )
+        weight_samples = self.repository.query_metrics(
+            MetricType.WEIGHT, end=end_dt, tz=self.tz
+        )
 
         sleep_summary = self._summarize_sleep(sleep_sessions)
         hr_summary = self._summarize_hr(hr_samples, rhr_samples)
         spo2_summary = self._summarize_spo2(spo2_samples)
         stress_summary = self._summarize_stress(stress_samples)
         workout_summary = self._summarize_workouts(workouts)
+        activity_body = self._summarize_activity_body(
+            steps_samples, stand_samples, vitality_samples, weight_samples
+        )
         alerts = self._detect_alerts(sleep_summary, hr_summary, spo2_summary, stress_summary)
 
         return HealthReport(
@@ -116,6 +142,7 @@ class HealthAnalyzer:
             spo2=spo2_summary,
             stress=stress_summary,
             workouts=workout_summary,
+            activity_body=activity_body,
             alerts=alerts,
         )
 
@@ -186,6 +213,46 @@ class HealthAnalyzer:
         )
 
     @staticmethod
+    def _summarize_activity_body(
+        steps_samples: list,
+        stand_samples: list,
+        vitality_samples: list,
+        weight_samples: list,
+    ) -> ActivityBodySummary:
+        daily_steps: dict[str, float] = defaultdict(float)
+        for s in steps_samples:
+            daily_steps[s.timestamp.strftime("%Y-%m-%d")] += s.value
+        avg_steps = round(mean(daily_steps.values()), 0) if daily_steps else None
+
+        daily_stand: dict[str, float] = defaultdict(float)
+        for s in stand_samples:
+            daily_stand[s.timestamp.strftime("%Y-%m-%d")] += s.value
+        avg_stand = round(mean(daily_stand.values()), 1) if daily_stand else None
+
+        latest_vitality = round(vitality_samples[-1].value, 1) if vitality_samples else None
+
+        latest_weight: float | None = None
+        latest_bmi: float | None = None
+        if weight_samples:
+            last_w = weight_samples[-1]
+            latest_weight = round(last_w.value, 1)
+            if last_w.raw_json:
+                try:
+                    raw = json.loads(last_w.raw_json)
+                    if isinstance(raw, dict) and isinstance(raw.get("bmi"), (int, float)):
+                        latest_bmi = round(float(raw["bmi"]), 1)
+                except json.JSONDecodeError:
+                    pass
+
+        return ActivityBodySummary(
+            avg_daily_steps=avg_steps,
+            avg_daily_stand_hours=avg_stand,
+            latest_vitality=latest_vitality,
+            latest_weight_kg=latest_weight,
+            latest_bmi=latest_bmi,
+        )
+
+    @staticmethod
     def _detect_alerts(
         sleep: SleepSummary,
         hr: HeartRateSummary,
@@ -206,29 +273,40 @@ class HealthAnalyzer:
         return tuple(alerts)
 
 
+def _fmt_opt(value: float | int | None) -> str:
+    return "-" if value is None else str(value)
+
+
 def format_report_text(report: HealthReport) -> str:
     """将 HealthReport 格式化为便于终端查看的文本摘要。"""
     lines = [
         f"=== 健康分析摘要（最近 {report.days} 天：{report.start_time:%Y-%m-%d} ~ {report.end_time:%Y-%m-%d}）===",
         (
-            f"[睡眠] 记录 {report.sleep.nights} 晚 | 日均 {report.sleep.avg_total_hours or '-'} 小时 | "
-            f"深睡占比 {report.sleep.avg_deep_ratio or '-'}% | 平均评分 {report.sleep.avg_score or '-'}"
+            f"[睡眠] 记录 {report.sleep.nights} 晚 | 日均 {_fmt_opt(report.sleep.avg_total_hours)} 小时 | "
+            f"深睡占比 {_fmt_opt(report.sleep.avg_deep_ratio)}% | 平均评分 {_fmt_opt(report.sleep.avg_score)}"
         ),
         (
-            f"[心率] 采样 {report.heart_rate.sample_count} 条 | 均值 {report.heart_rate.avg_bpm or '-'} bpm | "
-            f"静息均值 {report.heart_rate.avg_resting_bpm or '-'} bpm | 范围 {report.heart_rate.min_bpm or '-'}~{report.heart_rate.max_bpm or '-'} bpm"
+            f"[心率] 采样 {report.heart_rate.sample_count} 条 | 均值 {_fmt_opt(report.heart_rate.avg_bpm)} bpm | "
+            f"静息均值 {_fmt_opt(report.heart_rate.avg_resting_bpm)} bpm | "
+            f"范围 {_fmt_opt(report.heart_rate.min_bpm)}~{_fmt_opt(report.heart_rate.max_bpm)} bpm"
         ),
         (
-            f"[血氧] 采样 {report.spo2.sample_count} 条 | 均值 {report.spo2.avg_percent or '-'}% | "
-            f"最低 {report.spo2.min_percent or '-'}% | 低于95%次数 {report.spo2.low_spo2_count}"
+            f"[血氧] 采样 {report.spo2.sample_count} 条 | 均值 {_fmt_opt(report.spo2.avg_percent)}% | "
+            f"最低 {_fmt_opt(report.spo2.min_percent)}% | 低于95%次数 {report.spo2.low_spo2_count}"
         ),
         (
-            f"[压力] 采样 {report.stress.sample_count} 条 | 均值 {report.stress.avg_score or '-'} | "
-            f"峰值 {report.stress.max_score or '-'} | 高压力占比 {report.stress.high_stress_ratio or '-'}%"
+            f"[压力] 采样 {report.stress.sample_count} 条 | 均值 {_fmt_opt(report.stress.avg_score)} | "
+            f"峰值 {_fmt_opt(report.stress.max_score)} | 高压力占比 {_fmt_opt(report.stress.high_stress_ratio)}%"
         ),
         (
             f"[运动] {report.workouts.session_count} 次 | 总时长 {report.workouts.total_duration_minutes} 分钟 | "
             f"总距离 {report.workouts.total_distance_km} km | 总消耗 {report.workouts.total_calories_kcal} kcal"
+        ),
+        (
+            f"[活力与体征] 最新活力值 {_fmt_opt(report.activity_body.latest_vitality)} | "
+            f"日均有效站立 {_fmt_opt(report.activity_body.avg_daily_stand_hours)} 小时 | "
+            f"日均步数 {_fmt_opt(int(report.activity_body.avg_daily_steps) if report.activity_body.avg_daily_steps is not None else None)} | "
+            f"最新体重 {_fmt_opt(report.activity_body.latest_weight_kg)} kg (BMI {_fmt_opt(report.activity_body.latest_bmi)})"
         ),
     ]
     if report.alerts:

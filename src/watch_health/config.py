@@ -34,6 +34,9 @@ class AppConfig:
     sync_interval_minutes: int = 60
     mi_region: str = "cn"
     mi_account: str | None = None
+    mi_user_id: str | None = None
+    mi_pass_token: str | None = None
+    mi_sync_days: int = 14
     mi_token_path: Path = Path("data/.mi_token.json")
 
     @property
@@ -65,5 +68,8 @@ class AppConfig:
             sync_interval_minutes=int(get_str("WATCH_HEALTH_SYNC_INTERVAL_MINUTES", "60")),
             mi_region=get_str("MI_FITNESS_REGION", "cn"),
             mi_account=get_opt("MI_FITNESS_ACCOUNT"),
+            mi_user_id=get_opt("MI_FITNESS_USER_ID"),
+            mi_pass_token=get_opt("MI_FITNESS_PASS_TOKEN"),
+            mi_sync_days=int(get_str("MI_FITNESS_SYNC_DAYS", "14")),
             mi_token_path=resolve_path(get_str("MI_FITNESS_TOKEN_PATH", "data/.mi_token.json")),
         )

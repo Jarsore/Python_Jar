@@ -424,3 +424,12 @@ class HealthRepository:
                 row = conn.execute(f"SELECT COUNT(*) AS cnt FROM {table}").fetchone()
                 counts[table] = int(row["cnt"]) if row else 0
         return counts
+
+    def delete_by_source(self, source: str) -> int:
+        """按数据来源清理记录（例如清除 demo_watch6 演示数据）。"""
+        total_deleted = 0
+        with self.connect() as conn:
+            for table in ("metric_samples", "sleep_sessions", "workouts", "sync_runs"):
+                cur = conn.execute(f"DELETE FROM {table} WHERE source = ?", (source,))
+                total_deleted += int(cur.rowcount or 0)
+        return total_deleted

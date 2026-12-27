@@ -24,7 +24,8 @@
 │   │   ├── demo.py                  # 14 天演示数据生成器
 │   │   ├── ble_hr.py                # 蓝牙 BLE 心率广播（0x180D/0x2A37）扫描与实时接收
 │   │   ├── xiaomi_export.py         # 小米隐私中心导出包（ZIP/CSV）解析器
-│   │   ├── mi_fitness_cloud.py      # 小米运动健康云端定期同步适配器（第二阶段接入）
+│   │   ├── mi_crypto.py             # 纯 Python 小米通行证鉴权与 RC4-Drop1024 加密客户端
+│   │   ├── mi_fitness_cloud.py      # 小米运动健康云端分页同步适配器（路线 B 自研）
 │   │   └── sync_service.py          # 增量游标同步与定时调度服务
 │   ├── analytics/
 │   │   └── summary.py               # 多维健康统计与异常阈值提醒
@@ -77,22 +78,31 @@ python -m venv .venv
 .\.venv\Scripts\watch-health.exe ble-hr
 ```
 
-### 定期同步（第二阶段）
+### 定期自动同步（路线 B：纯 Python 自研小米云端拉取）
 
-复制配置模板并填写本地配置（`.env` 与 `data/*.db` 均已加入 `.gitignore`，不会被提交到 Git）：
+采用纯 Python 标准库实现小米通行证 `passToken → serviceToken / ssecurity` 鉴权与 `RC4-Drop1024` 加密签名，零外部桥接器依赖：
+
+1. 在电脑浏览器登录 https://account.xiaomi.com/ → 按 `F12` → **Application → Cookies → `https://account.xiaomi.com`**，复制 `userId` 和 `passToken`（**切勿提交到 Git**）。
+2. 在本机终端交互式登录（输入 `passToken` 时自动隐藏，仅缓存到已忽略的 `data/.mi_token.json`）：
 
 ```powershell
-Copy-Item .env.example .env
+.\.venv\Scripts\watch-health.exe mi-login
 ```
 
-接入小米运动健康云端认证后，可通过以下方式实现定期同步：
+3. 诊断连通性、清理演示数据并执行同步：
 
 ```powershell
-# 单次增量同步
-.\.venv\Scripts\watch-health.exe sync --source mi_fitness_cloud
+# 检查小米云端鉴权与 RC4 接口是否连通
+.\.venv\Scripts\watch-health.exe mi-doctor
 
-# 按 .env 中配置的间隔持续定期同步（也可交给 Windows 任务计划程序定时调用 sync）
-.\.venv\Scripts\watch-health.exe schedule --source mi_fitness_cloud --interval-minutes 60
+# 清理演示数据（保留真实数据）
+.\.venv\Scripts\watch-health.exe clear-demo
+
+# 单次增量同步（首次默认回溯 14 天，可用 --days 30 指定回溯天数）
+.\.venv\Scripts\watch-health.exe sync --source mi_fitness_cloud --days 14
+
+# 按固定周期持续同步（也可交给 Windows 任务计划程序每 2 小时调用一次 sync）
+.\.venv\Scripts\watch-health.exe schedule --source mi_fitness_cloud --interval-minutes 120
 ```
 
 ## 运行测试

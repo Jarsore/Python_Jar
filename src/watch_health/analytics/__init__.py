@@ -1,4 +1,5 @@
 from watch_health.analytics.summary import (
+    ActivityBodySummary,
     HealthAnalyzer,
     HealthReport,
     HeartRateSummary,
@@ -9,6 +10,7 @@ from watch_health.analytics.summary import (
 )
 
 __all__ = [
+    "ActivityBodySummary",
     "HealthAnalyzer",
     "HealthReport",
     "HeartRateSummary",

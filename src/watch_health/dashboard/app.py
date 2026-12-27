@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 from watch_health.analytics.summary import HealthAnalyzer
 from watch_health.config import AppConfig
 from watch_health.ingest.demo import DemoDataConnector
+from watch_health.ingest.mi_fitness_cloud import MiFitnessCloudConnector
 from watch_health.ingest.sync_service import SyncService
 from watch_health.ingest.xiaomi_export import XiaomiExportConnector
 from watch_health.models import MetricType
@@ -50,6 +52,11 @@ def run_dashboard() -> None:
             st.success(result.message)
             st.rerun()
 
+        if st.button("清空演示数据", width="stretch"):
+            removed = repo.delete_by_source(DemoDataConnector.source_name)
+            st.info(f"已清理演示数据 {removed} 条记录")
+            st.rerun()
+
         st.divider()
         counts = repo.get_table_counts()
         st.subheader("本地数据量")
@@ -66,16 +73,30 @@ def run_dashboard() -> None:
     start_dt = end_dt - timedelta(days=days)
     report = analyzer.build_report(days=days, end_time=end_dt)
 
-    tabs = st.tabs(["总览", "睡眠分析", "心率分析", "血氧与压力", "运动记录", "同步与导入"])
+    tabs = st.tabs(["总览", "睡眠分析", "心率分析", "血氧与压力", "活力与体征", "运动记录", "同步与导入"])
 
     # 1. 总览
     with tabs[0]:
+        def _fmt(v: float | int | None, suffix: str = "") -> str:
+            return "-" if v is None else f"{v}{suffix}"
+
         c1, c2, c3, c4, c5 = st.columns(5)
-        c1.metric("日均睡眠", f"{report.sleep.avg_total_hours or '-'} h", f"评分 {report.sleep.avg_score or '-'}")
-        c2.metric("静息心率均值", f"{report.heart_rate.avg_resting_bpm or '-'} bpm", f"全天均值 {report.heart_rate.avg_bpm or '-'}")
-        c3.metric("平均血氧", f"{report.spo2.avg_percent or '-'} %", f"最低 {report.spo2.min_percent or '-'} %")
-        c4.metric("平均压力", f"{report.stress.avg_score or '-'}", f"高压力占比 {report.stress.high_stress_ratio or 0}%")
+        c1.metric("日均睡眠", _fmt(report.sleep.avg_total_hours, " h"), f"评分 {_fmt(report.sleep.avg_score)}")
+        c2.metric("静息心率均值", _fmt(report.heart_rate.avg_resting_bpm, " bpm"), f"全天均值 {_fmt(report.heart_rate.avg_bpm)}")
+        c3.metric("平均血氧", _fmt(report.spo2.avg_percent, " %"), f"最低 {_fmt(report.spo2.min_percent, ' %')}")
+        c4.metric("平均压力", _fmt(report.stress.avg_score), f"高压力占比 {_fmt(report.stress.high_stress_ratio, '%')}")
         c5.metric("运动次数", f"{report.workouts.session_count} 次", f"{report.workouts.total_calories_kcal} kcal")
+
+        b1, b2, b3, b4 = st.columns(4)
+        ab = report.activity_body
+        b1.metric("最新活力值", _fmt(ab.latest_vitality), "PAI / 7日累计")
+        b2.metric("日均有效站立", _fmt(ab.avg_daily_stand_hours, " h"), "目标 12 h/天")
+        b3.metric(
+            "日均步数",
+            _fmt(int(ab.avg_daily_steps) if ab.avg_daily_steps is not None else None, " 步"),
+            "常规活动",
+        )
+        b4.metric("最新体重", _fmt(ab.latest_weight_kg, " kg"), f"BMI {_fmt(ab.latest_bmi)}")
 
         if report.alerts:
             st.subheader("健康提醒")
@@ -148,8 +169,112 @@ def run_dashboard() -> None:
                 fig.add_hline(y=70, line_dash="dash", line_color="orange", annotation_text="70 高压力线")
                 st.plotly_chart(fig, width="stretch")
 
-    # 5. 运动记录
+    # 5. 活力与体征（活力值、有效站立、步数、体重/BMI）
     with tabs[4]:
+        vit_samples = repo.query_metrics(
+            MetricType.VITALITY, start=start_dt, end=end_dt, tz=config.local_tz
+        )
+        stand_samples = repo.query_metrics(
+            MetricType.VALID_STAND, start=start_dt, end=end_dt, tz=config.local_tz
+        )
+        step_samples = repo.query_metrics(
+            MetricType.STEPS, start=start_dt, end=end_dt, tz=config.local_tz
+        )
+        weight_samples = repo.query_metrics(MetricType.WEIGHT, end=end_dt, tz=config.local_tz)
+
+        col_v1, col_v2 = st.columns(2)
+        with col_v1:
+            if not vit_samples:
+                st.info("暂无活力值数据。")
+            else:
+                vit_rows = []
+                for s in vit_samples:
+                    raw = json.loads(s.raw_json) if s.raw_json else {}
+                    vit_rows.append(
+                        {
+                            "日期": s.timestamp.strftime("%Y-%m-%d"),
+                            "累计活力值": s.value,
+                            "低强度": raw.get("daily_low_intensity_vitality", 0),
+                            "中强度": raw.get("daily_medium_intensity_vitality", 0),
+                            "高强度": raw.get("daily_high_intensity_vitality", 0),
+                        }
+                    )
+                vit_df = pd.DataFrame(vit_rows).drop_duplicates(subset=["日期"], keep="last")
+                fig_v = px.line(
+                    vit_df,
+                    x="日期",
+                    y="累计活力值",
+                    markers=True,
+                    title="7日累计活力值趋势",
+                )
+                fig_v.add_hline(y=100, line_dash="dash", line_color="green", annotation_text="100 达标线")
+                st.plotly_chart(fig_v, width="stretch")
+
+                fig_vi = px.bar(
+                    vit_df,
+                    x="日期",
+                    y=["低强度", "中强度", "高强度"],
+                    title="每日活力值强度构成",
+                    barmode="stack",
+                )
+                st.plotly_chart(fig_vi, width="stretch")
+
+        with col_v2:
+            if not stand_samples:
+                st.info("暂无有效站立数据。")
+            else:
+                stand_df = (
+                    pd.DataFrame(
+                        [{"日期": s.timestamp.strftime("%Y-%m-%d"), "站立小时数": s.value} for s in stand_samples]
+                    )
+                    .groupby("日期", as_index=False)["站立小时数"]
+                    .sum()
+                )
+                fig_s = px.bar(stand_df, x="日期", y="站立小时数", title="每日有效站立小时数")
+                fig_s.add_hline(y=12, line_dash="dash", line_color="green", annotation_text="12 小时目标")
+                st.plotly_chart(fig_s, width="stretch")
+
+            if step_samples:
+                step_df = (
+                    pd.DataFrame(
+                        [{"日期": s.timestamp.strftime("%Y-%m-%d"), "步数": s.value} for s in step_samples]
+                    )
+                    .groupby("日期", as_index=False)["步数"]
+                    .sum()
+                )
+                fig_st = px.bar(step_df, x="日期", y="步数", title="每日步数统计")
+                st.plotly_chart(fig_st, width="stretch")
+
+        st.subheader("体重与 BMI 记录")
+        if not weight_samples:
+            st.info("暂无体重记录。")
+        else:
+            w_rows = []
+            for s in weight_samples:
+                raw = json.loads(s.raw_json) if s.raw_json else {}
+                w_rows.append(
+                    {
+                        "时间": s.timestamp.strftime("%Y-%m-%d %H:%M"),
+                        "体重(kg)": round(s.value, 2),
+                        "BMI": round(float(raw["bmi"]), 1) if isinstance(raw.get("bmi"), (int, float)) else None,
+                        "标准体重(kg)": raw.get("standard_weight"),
+                        "体重控制建议(kg)": raw.get("weight_control"),
+                    }
+                )
+            weight_df = pd.DataFrame(w_rows)
+            if len(weight_df) > 1:
+                fig_w = px.line(weight_df, x="时间", y="体重(kg)", markers=True, title="体重变化趋势")
+                st.plotly_chart(fig_w, width="stretch")
+            st.dataframe(weight_df, width="stretch")
+
+        # 预留扩展卡片说明（血压、血管健康、ECG、HRV 等暂未在常规接口探测到数据）
+        st.caption(
+            "预留指标占位（血压、血管健康、ECG 心电图、睡眠 HRV、体温）："
+            "已在 models.py 与 mi_fitness_cloud.py 中注释预留，后续确认独立接口或产生记录后可快速启用。"
+        )
+
+    # 6. 运动记录
+    with tabs[5]:
         workouts = repo.query_workouts(start=start_dt, end=end_dt, tz=config.local_tz)
         if not workouts:
             st.info("暂无运动记录。")
@@ -172,8 +297,29 @@ def run_dashboard() -> None:
             st.plotly_chart(fig, width="stretch")
             st.dataframe(w_df, width="stretch")
 
-    # 6. 同步与导入
-    with tabs[5]:
+    # 7. 同步与导入
+    with tabs[6]:
+        st.subheader("小米运动健康云端同步（路线 B 自研）")
+        col_sync1, col_sync2 = st.columns(2)
+        with col_sync1:
+            if st.button("立即增量同步小米云端", width="stretch"):
+                res = sync_service.run_once(
+                    MiFitnessCloudConnector(config, default_lookback_days=config.mi_sync_days)
+                )
+                if res.status == "success":
+                    st.success(res.message)
+                else:
+                    st.error(res.message)
+                st.rerun()
+        with col_sync2:
+            if st.button("诊断云端连接（mi-doctor）", width="stretch"):
+                diag = MiFitnessCloudConnector(config).doctor()
+                if diag.ok:
+                    st.success(diag.message)
+                else:
+                    st.error(diag.message)
+
+        st.divider()
         st.subheader("导入小米隐私中心导出包（ZIP / CSV）")
         uploaded = st.file_uploader("上传小米导出文件（.zip 或 .csv）", type=["zip", "csv"])
         if uploaded is not None and st.button("开始导入"):

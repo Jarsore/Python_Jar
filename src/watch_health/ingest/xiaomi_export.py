@@ -31,6 +31,14 @@ _METRIC_KEY_MAP: dict[str, MetricType] = {
     "single_stress": MetricType.STRESS,
     "steps": MetricType.STEPS,
     "calories": MetricType.CALORIES,
+    "vitality": MetricType.VITALITY,
+    "valid_stand": MetricType.VALID_STAND,
+    "weight": MetricType.WEIGHT,
+    # 预留扩展指标
+    # "blood_pressure": ...,
+    # "vascular_health": ...,
+    # "ecg": ...,
+    # "hrv": ...,
 }
 
 _SLEEP_KEYS: frozenset[str] = frozenset(
@@ -79,16 +87,20 @@ def _parse_json_or_number(raw: str) -> Any:
 
 
 def _extract_numeric_value(parsed: Any, metric_type: MetricType) -> float | None:
+    if metric_type == MetricType.VALID_STAND:
+        return 1.0
     if isinstance(parsed, (int, float)):
         return float(parsed)
     if isinstance(parsed, dict):
         preferred_keys = {
             MetricType.HEART_RATE: ("bpm", "heart_rate", "avg_hr", "value"),
-            MetricType.RESTING_HEART_RATE: ("avg_rhr", "rhr", "bpm", "value"),
+            MetricType.RESTING_HEART_RATE: ("bpm", "avg_rhr", "rhr", "value"),
             MetricType.SPO2: ("spo2", "avg_spo2", "value"),
             MetricType.STRESS: ("stress", "avg_stress", "value"),
             MetricType.STEPS: ("steps", "step", "value"),
             MetricType.CALORIES: ("calories", "cal", "value"),
+            MetricType.VITALITY: ("latest_accumulated_vitality", "vitality", "value"),
+            MetricType.WEIGHT: ("weight", "value"),
         }.get(metric_type, ("value",))
         for key in preferred_keys:
             val = parsed.get(key)
